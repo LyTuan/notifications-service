@@ -1,0 +1,122 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: One TypeScript Lambda for both the portal and the backoffice
+
+Parameters:
+  JwtIssuer:
+    Type: String
+  JwtAudience:
+    Type: String
+  BrowserOrigins:
+    Type: CommaDelimitedList
+  DatabaseSecretArn:
+    Type: String
+    Description: Secret JSON with key DATABASE_URL containing a TLS-verified PostgreSQL URI
+  PrivateSubnets:
+    Type: List<AWS::EC2::Subnet::Id>
+  LambdaSecurityGroup:
+    Type: AWS::EC2::SecurityGroup::Id
+
+Resources:
+  NotificationsApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins: !Ref BrowserOrigins
+        AllowMethods: [GET, POST, PUT, DELETE, OPTIONS]
+        AllowHeaders: [Authorization, Content-Type]
+      Auth:
+        DefaultAuthorizer: AccessToken
+        Authorizers:
+          AccessToken:
+            IdentitySource: $request.header.Authorization
+            JwtConfiguration:
+              issuer: !Ref JwtIssuer
+              audience: [!Ref JwtAudience]
+
+  NotificationsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .
+      Handler: handler.handler
+      Runtime: nodejs24.x
+      Architectures: [arm64]
+      MemorySize: 256
+      Timeout: 10
+      LoggingConfig:
+        LogFormat: JSON
+      VpcConfig:
+        SecurityGroupIds: [!Ref LambdaSecurityGroup]
+        SubnetIds: !Ref PrivateSubnets
+      Environment:
+        Variables:
+          DATABASE_URL: !Sub '{{resolve:secretsmanager:${DatabaseSecretArn}:SecretString:DATABASE_URL}}'
+          NODE_EXTRA_CA_CERTS: /var/runtime/ca-cert.pem
+      Events:
+        Feed:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref NotificationsApi
+            Method: GET
+            Path: /notifications
+            PayloadFormatVersion: '2.0'
+            Auth:
+              Authorizer: AccessToken
+              AuthorizationScopes: ['notifications:read']
+        List:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref NotificationsApi
+            Method: GET
+            Path: /admin/notifications
+            PayloadFormatVersion: '2.0'
+            Auth:
+              Authorizer: AccessToken
+              AuthorizationScopes: ['notifications:manage']
+        Create:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref NotificationsApi
+            Method: POST
+            Path: /admin/notifications
+            PayloadFormatVersion: '2.0'
+            Auth:
+              Authorizer: AccessToken
+              AuthorizationScopes: ['notifications:manage']
+        Get:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref NotificationsApi
+            Method: GET
+            Path: /admin/notifications/{id}
+            PayloadFormatVersion: '2.0'
+            Auth:
+              Authorizer: AccessToken
+              AuthorizationScopes: ['notifications:manage']
+        Update:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref NotificationsApi
+            Method: PUT
+            Path: /admin/notifications/{id}
+            PayloadFormatVersion: '2.0'
+            Auth:
+              Authorizer: AccessToken
+              AuthorizationScopes: ['notifications:manage']
+        Delete:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref NotificationsApi
+            Method: DELETE
+            Path: /admin/notifications/{id}
+            PayloadFormatVersion: '2.0'
+            Auth:
+              Authorizer: AccessToken
+              AuthorizationScopes: ['notifications:manage']
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints: [src/handler.ts]
+        Target: node24
+        Format: cjs
+        Minify: false

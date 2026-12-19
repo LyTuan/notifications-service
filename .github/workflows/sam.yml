@@ -1,0 +1,30 @@
+name: Validate SAM package
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      AWS_DEFAULT_REGION: us-east-1
+      AWS_EC2_METADATA_DISABLED: "true"
+      SAM_CLI_TELEMETRY: "0"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: aws-actions/setup-sam@v3
+        with:
+          use-installer: true
+      - run: npm ci
+      - run: sam validate --lint
+      - run: npm run sam:build
+      - run: node scripts/check-package.mjs
