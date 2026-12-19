@@ -1,0 +1,34 @@
+{
+  "name": "notifications-service",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "lint": "biome lint src tests scripts",
+    "typecheck": "tsc --noEmit",
+    "db:migrate:test": "node --env-file-if-exists=.env.test scripts/migrate.mjs",
+    "test:unit": "vitest run tests/unit.test.ts",
+    "test:integration": "node --env-file-if-exists=.env.test node_modules/vitest/vitest.mjs run tests/integration.test.ts",
+    "build": "esbuild src/handler.ts --platform=node --target=node24 --format=cjs --bundle --outfile=dist/handler.js",
+    "smoke": "node --env-file-if-exists=.env.test scripts/smoke.mjs",
+    "check": "npm run lint && npm run typecheck && npm run test:unit && npm run build",
+    "verify": "npm run check && npm run db:migrate:test && npm run test:integration && npm run smoke",
+    "sam:build": "sam build",
+    "demo:sam": "node scripts/demo-sam.mjs"
+  },
+  "dependencies": {
+    "pg": "^8.16.3",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.2.0",
+    "@types/aws-lambda": "^8.10.150",
+    "@types/node": "^24.0.0",
+    "@types/pg": "^8.15.0",
+    "esbuild": "^0.27.0",
+    "typescript": "~5.9.3",
+    "vitest": "^4.0.0"
+  }
+}

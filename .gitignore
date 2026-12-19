@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.aws-sam/
+.env*
+!.env.test.example
+coverage/
+.DS_Store
+*.log
+.idea
