@@ -1,0 +1,41 @@
+{
+  "version": "2.0",
+  "routeKey": "POST /admin/notifications",
+  "rawPath": "/admin/notifications",
+  "rawQueryString": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "requestContext": {
+    "accountId": "000000000000",
+    "apiId": "local",
+    "domainName": "example.test",
+    "domainPrefix": "example",
+    "http": {
+      "method": "POST",
+      "path": "/admin/notifications",
+      "protocol": "HTTP/1.1",
+      "sourceIp": "127.0.0.1",
+      "userAgent": "notifications-test"
+    },
+    "requestId": "local-request",
+    "routeKey": "POST /admin/notifications",
+    "stage": "$default",
+    "time": "01/Jan/2026:00:00:00 +0000",
+    "timeEpoch": 1767225600000,
+    "authorizer": {
+      "jwt": {
+        "claims": {
+          "sub": "test-user"
+        },
+        "scopes": [
+          "notifications:manage"
+        ]
+      },
+      "principalId": "test-user",
+      "integrationLatency": 0
+    }
+  },
+  "body": "{\"severity\":\"warning\",\"title\":\"Scheduled maintenance\",\"summary\":\"The portal will be offline at 02:00 UTC.\",\"content\":\"**Save your work** before 02:00 UTC.\"}",
+  "isBase64Encoded": false
+}
