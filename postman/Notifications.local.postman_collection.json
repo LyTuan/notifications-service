@@ -1,0 +1,653 @@
+{
+  "info": {
+    "name": "Notifications API · Local",
+    "description": "Start the local PostgreSQL database, then run `npm run postman`. Run all 14 requests in order for one iteration with no environment selected. The collection uses simulated admin and portal identities. It creates two test notifications, edits the first, and deletes both at the end of the run.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "notificationsLocalUrl",
+      "value": "http://127.0.0.1:3000",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 · Create notification A",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "local-admin",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{notificationsLocalUrl}}/admin/notifications",
+          "host": [
+            "{{notificationsLocalUrl}}"
+          ],
+          "path": [
+            "admin",
+            "notifications"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"severity\": \"warning\",\n  \"title\": \"A · Scheduled maintenance\",\n  \"summary\": \"Portal maintenance starts at 02:00 UTC.\",\n  \"content\": \"**Save your work** before maintenance begins.\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "['localNoticeA','localNoticeB','localCreatedA','localFetchedAt'].forEach(k => pm.collectionVariables.unset(k));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+              "const saved = pm.response.json();",
+              "pm.test(\"The API assigns an ID and matching creation and update timestamps\", function () {",
+              "  pm.expect(saved.id).to.match(/^[a-f0-9-]{36}$/i);",
+              "  pm.expect(saved.createdAt).to.equal(saved.updatedAt);",
+              "  pm.collectionVariables.set(\"localNoticeA\", saved.id);",
+              "  pm.collectionVariables.set(\"localCreatedA\", saved.createdAt);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 · List notifications as an admin",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "local-admin",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": {
+          "raw": "{{notificationsLocalUrl}}/admin/notifications",
+          "host": [
+            "{{notificationsLocalUrl}}"
+          ],
+          "path": [
+            "admin",
+            "notifications"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "pm.test(\"The admin list includes notification A\", () => pm.expect(pm.response.json().some(n => n.id === pm.collectionVariables.get(\"localNoticeA\"))).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 · Get notification A by ID",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "local-admin",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": {
+          "raw": "{{notificationsLocalUrl}}/admin/notifications/{{localNoticeA}}",
+          "host": [
+            "{{notificationsLocalUrl}}"
+          ],
+          "path": [
+            "admin",
+            "notifications",
+            "{{localNoticeA}}"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "pm.test(\"The response ID matches notification A\", () => pm.expect(pm.response.json().id).to.equal(pm.collectionVariables.get(\"localNoticeA\")));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 · Fetch the portal feed and save fetchedAt",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "local-portal",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": {
+          "raw": "{{notificationsLocalUrl}}/notifications",
+          "host": [
+            "{{notificationsLocalUrl}}"
+          ],
+          "path": [
+            "notifications"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "const feed = pm.response.json();",
+              "pm.test(\"The feed includes A and a UTC timestamp in fetchedAt\", function () {",
+              "  pm.expect(feed.items.some(n => n.id === pm.collectionVariables.get(\"localNoticeA\"))).to.be.true;",
+              "  pm.expect(new Date(feed.fetchedAt).toISOString()).to.equal(feed.fetchedAt);",
+              "  pm.collectionVariables.set(\"localFetchedAt\", feed.fetchedAt);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 · Verify the next fetch excludes A",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "local-portal",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": {
+          "raw": "{{notificationsLocalUrl}}/notifications?since={{localFetchedAt}}",
+          "host": [
+            "{{notificationsLocalUrl}}"
+          ],
+          "path": [
+            "notifications"
+          ],
+          "query": [
+            {
+              "key": "since",
+              "value": "{{localFetchedAt}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "pm.test(\"The feed excludes notification A after the saved cutoff\", () => pm.expect(pm.response.json().items.some(n => n.id === pm.collectionVariables.get(\"localNoticeA\"))).to.be.false);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 · Update notification A",
+      "request": {
+        "method": "PUT",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "local-admin",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{notificationsLocalUrl}}/admin/notifications/{{localNoticeA}}",
+          "host": [
+            "{{notificationsLocalUrl}}"
+          ],
+          "path": [
+            "admin",
+            "notifications",
+            "{{localNoticeA}}"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"severity\": \"warning\",\n  \"title\": \"A · Maintenance rescheduled\",\n  \"summary\": \"Maintenance now starts at 03:00 UTC.\",\n  \"content\": \"**Save your work** before 03:00 UTC.\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "const updated = pm.response.json();",
+              "pm.test(\"Updating the title preserves the ID and createdAt\", function () {",
+              "  pm.expect(updated.id).to.equal(pm.collectionVariables.get(\"localNoticeA\"));",
+              "  pm.expect(updated.createdAt).to.equal(pm.collectionVariables.get(\"localCreatedA\"));",
+              "  pm.expect(updated.title).to.equal(\"A · Maintenance rescheduled\");",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 · Create notification B",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "local-admin",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{notificationsLocalUrl}}/admin/notifications",
+          "host": [
+            "{{notificationsLocalUrl}}"
+          ],
+          "path": [
+            "admin",
+            "notifications"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"severity\": \"info\",\n  \"title\": \"B · Service restored\",\n  \"summary\": \"Maintenance is complete.\",\n  \"content\": \"You can **resume using the portal**.\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.unset(\"localNoticeB\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+              "const saved = pm.response.json();",
+              "pm.test(\"The API assigns an ID and matching creation and update timestamps\", function () {",
+              "  pm.expect(saved.id).to.match(/^[a-f0-9-]{36}$/i);",
+              "  pm.expect(saved.createdAt).to.equal(saved.updatedAt);",
+              "  pm.collectionVariables.set(\"localNoticeB\", saved.id);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 · Verify the feed includes B and still excludes A",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "local-portal",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": {
+          "raw": "{{notificationsLocalUrl}}/notifications?since={{localFetchedAt}}",
+          "host": [
+            "{{notificationsLocalUrl}}"
+          ],
+          "path": [
+            "notifications"
+          ],
+          "query": [
+            {
+              "key": "since",
+              "value": "{{localFetchedAt}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "const ids = pm.response.json().items.map(n => n.id);",
+              "pm.test(\"The feed includes the new notification B\", () => pm.expect(ids).to.include(pm.collectionVariables.get(\"localNoticeB\")));",
+              "pm.test(\"The feed excludes the edited notification A\", () => pm.expect(ids).not.to.include(pm.collectionVariables.get(\"localNoticeA\")));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 · Reject an unauthenticated request",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [],
+        "url": {
+          "raw": "{{notificationsLocalUrl}}/notifications",
+          "host": [
+            "{{notificationsLocalUrl}}"
+          ],
+          "path": [
+            "notifications"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 · Deny admin access to a portal user",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "local-portal",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": {
+          "raw": "{{notificationsLocalUrl}}/admin/notifications",
+          "host": [
+            "{{notificationsLocalUrl}}"
+          ],
+          "path": [
+            "admin",
+            "notifications"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", function () { pm.response.to.have.status(403); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 · Reject an invalid since timestamp",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "local-portal",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": {
+          "raw": "{{notificationsLocalUrl}}/notifications?since=not-a-date",
+          "host": [
+            "{{notificationsLocalUrl}}"
+          ],
+          "path": [
+            "notifications"
+          ],
+          "query": [
+            {
+              "key": "since",
+              "value": "not-a-date"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12 · Delete notification B",
+      "request": {
+        "method": "DELETE",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "local-admin",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": {
+          "raw": "{{notificationsLocalUrl}}/admin/notifications/{{localNoticeB}}",
+          "host": [
+            "{{notificationsLocalUrl}}"
+          ],
+          "path": [
+            "admin",
+            "notifications",
+            "{{localNoticeB}}"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", function () { pm.response.to.have.status(204); });",
+              "pm.test(\"The response body is empty\", () => pm.expect(pm.response.text()).to.equal(\"\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13 · Delete notification A",
+      "request": {
+        "method": "DELETE",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "local-admin",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": {
+          "raw": "{{notificationsLocalUrl}}/admin/notifications/{{localNoticeA}}",
+          "host": [
+            "{{notificationsLocalUrl}}"
+          ],
+          "path": [
+            "admin",
+            "notifications",
+            "{{localNoticeA}}"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", function () { pm.response.to.have.status(204); });",
+              "pm.test(\"The response body is empty\", () => pm.expect(pm.response.text()).to.equal(\"\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "14 · Verify that notification A was deleted",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "local-admin",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": {
+          "raw": "{{notificationsLocalUrl}}/admin/notifications/{{localNoticeA}}",
+          "host": [
+            "{{notificationsLocalUrl}}"
+          ],
+          "path": [
+            "admin",
+            "notifications",
+            "{{localNoticeA}}"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", function () { pm.response.to.have.status(404); });",
+              "pm.test(\"The API returns NOT_FOUND for the deleted notification\", () => pm.expect(pm.response.json().error).to.equal(\"NOT_FOUND\"));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

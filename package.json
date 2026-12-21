@@ -16,7 +16,8 @@
     "check": "npm run lint && npm run typecheck && npm run test:unit && npm run build",
     "verify": "npm run check && npm run db:migrate:test && npm run test:integration && npm run smoke",
     "sam:build": "sam build",
-    "demo:sam": "node scripts/demo-sam.mjs"
+    "demo:sam": "node scripts/demo-sam.mjs",
+    "postman": "npm run db:migrate:test && npm run build && node --env-file-if-exists=.env.test scripts/postman-local.mjs"
   },
   "dependencies": {
     "pg": "^8.16.3",
