@@ -2,8 +2,6 @@
 
 One AWS Lambda serves the web portal and the internal backoffice through six HTTP API v2 routes. PostgreSQL stores the notifications. This is a reference implementation for a two-hour recruiting exercise.
 
-[Hướng dẫn thực hành bằng tiếng Việt](HUONG-DAN.md)
-
 ## Run locally
 
 Use Node.js 24 with npm and a running Docker engine with Compose. No cloud account is needed for the application tests. Run from the directory containing this README.
@@ -16,6 +14,14 @@ npm run verify
 ```
 
 The test DB is ephemeral and bound to 127.0.0.1 on port 55432. The test scripts accept a local `notifications_test` database only. The integration suite creates and drops its own random schema. The smoke test calls the JavaScript bundle against the migrated public schema. Run `docker compose down` when done. Restarting the database requires running the migration again.
+
+## Test the HTTP API with Postman
+
+After the local setup above, keep PostgreSQL running and start the loopback server with `npm run postman`. This migrates the test database, rebuilds the bundle, and serves it at `http://127.0.0.1:3000`. Restart the command after code changes. Press Ctrl+C to stop.
+
+Import [Notifications API · Local](postman/Notifications.local.postman_collection.json) in Postman Desktop. Run the entire collection in order, once, with no environment selected. It saves the IDs and cutoff, checks the feed after an edit and a new publication, then deletes its two test records. The 400, 401, 403 and 404 responses are deliberate tests. Expect 14 requests and 26 passing assertions.
+
+For individual requests use Bearer token `local-portal` for the feed and `local-admin` for the admin routes. These are local fixture names. Only the loopback adapter recognizes them. It calls the built handler against PostgreSQL and simulates the API Gateway JWT context. It does not validate real tokens or change the deployed handler. If port 3000 is in use, run `POSTMAN_PORT=3100 npm run postman` and change the collection variable `notificationsLocalUrl` accordingly.
 
 ## Exercise the packaged Lambda
 

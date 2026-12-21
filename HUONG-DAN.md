@@ -19,6 +19,18 @@ npm run verify
 
 **Kết quả cần thấy** gồm lint và TypeScript thành công, 17 unit test, 4 integration test, migration chạy được và dòng `Built Lambda OK`. Bộ test này chạy độc lập với tài khoản AWS. Muốn thử runtime Lambda bằng Docker, tiếp tục bước 6.
 
+## Thử bằng Postman Desktop
+
+Sau khi bật PostgreSQL như trên, chạy `npm run postman` và giữ terminal mở. Lệnh này chạy migration trên DB test, build code rồi mở HTTP tại `http://127.0.0.1:3000`. Nếu Docker Hub hết thời gian chờ và máy đã có image PostgreSQL 16, dùng `docker compose up -d --wait --pull never postgres` để bật lại database.
+
+1. Chọn **Import** trong Postman và mở [collection Notifications API · Local](postman/Notifications.local.postman_collection.json). Không cần chọn Environment.
+2. Chọn **Run collection** và chạy đủ 14 request theo thứ tự, một lượt. Collection tự lưu ID và `fetchedAt`. Nếu bấm Send từng bước, hãy bắt đầu từ 01 để có các biến cần thiết.
+3. Xem bước 05 và 08. Lần tải tiếp theo bỏ qua A, sau khi sửa A và tạo B thì portal chỉ nhận B trong hai tin thử. Các phản hồi 401, 403, 400 và 404 đều là kết quả mong đợi. Collection xóa hai tin vừa tạo ở bước 12 và 13. Kết quả cả lượt là 26 kiểm tra đạt.
+
+Muốn tự gửi request, chọn **Authorization → Bearer Token**. Nhập `local-portal` cho `GET /notifications` hoặc `local-admin` cho các route quản trị. Hai token này chỉ chọn dữ liệu xác thực giả lập trong script chạy trên máy. Handler và PostgreSQL chạy thật. Để thử bản đóng gói trong runtime Lambda, dùng SAM ở bước 6.
+
+Nhấn Ctrl+C để dừng server. Nếu cổng 3000 bận, chạy `POSTMAN_PORT=3100 npm run postman` rồi đổi biến collection `notificationsLocalUrl` thành `http://127.0.0.1:3100`.
+
 # 1. Tạo repo và chốt cách hiểu đề · phút 0–10
 
 Để tự làm lại, tạo một thư mục riêng bên ngoài repo khác. Dùng bản mẫu đặt cạnh cửa sổ code để đối chiếu từng file. Nếu đã chạy bản mẫu thì bỏ qua lệnh khởi tạo bên dưới.
